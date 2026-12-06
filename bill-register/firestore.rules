@@ -1,0 +1,26 @@
+rules_version = '2';
+// ===== Neeche "YOUR-GMAIL@gmail.com" ki jagah dukaan ke malik ka Gmail likhein (chhote akshar me) =====
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function shopPath() { return /databases/$(database)/documents/shops/main; }
+    function shop() { return get(shopPath()).data; }
+    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function isOwner() { return signedIn() && shop().owner == request.auth.uid; }
+    function isMember() {
+      return signedIn() && (shop().owner == request.auth.uid || request.auth.token.email.lower() in shop().emails);
+    }
+
+    match /shops/main {
+      allow get: if signedIn() && (!exists(shopPath()) || isMember());
+      allow create: if signedIn()
+        && request.auth.token.email.lower() == 'your-gmail@gmail.com'
+        && request.resource.data.owner == request.auth.uid;
+      allow update: if isOwner() && request.resource.data.owner == resource.data.owner;
+      allow delete: if false;
+
+      match /bills/{id} { allow read, write: if isMember(); }
+      match /photos/{id} { allow read, write: if isMember(); }
+    }
+  }
+}
