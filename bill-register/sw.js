@@ -1,5 +1,5 @@
 /* Offline support: the app opens even without internet; data syncs when the net returns. */
-const V = 'abr-v1';
+const V = 'abr-v2';
 const CORE = ['./', './index.html', './manifest.webmanifest', './config.js', './app-firebase.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './privacy.html'];
 const CDN = ['www.gstatic.com', 'cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];

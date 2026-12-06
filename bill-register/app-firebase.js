@@ -82,7 +82,7 @@
     if (c === 'auth/network-request-failed' || c === 'unavailable') return 'Internet nahi mil raha. Net chalu karke dobara koshish karein.';
     if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') return 'Login beech me band ho gaya. Dobara dabayein.';
     if (c === 'auth/unauthorized-domain') return 'Yeh website Firebase me "Authorized domains" me nahi hai (SETUP.md ka Step 3 dekhein).';
-    return 'Kuch gadbad hui (' + (c || (e && e.message) || 'error') + '). Dobara koshish karein.';
+    return 'Kuch gadbad hui (' + (c || 'error') + ': ' + ((e && e.message) || '').slice(0, 160) + '). Dobara koshish karein.';
   }
 
   /* ---------- check config ---------- */
@@ -97,6 +97,7 @@
   firebase.initializeApp(cfg);
   auth = firebase.auth();
   fs = firebase.firestore();
+  try { fs.settings({ experimentalAutoDetectLongPolling: true, merge: true }); } catch (_) {}
   fs.enablePersistence({ synchronizeTabs: true }).catch(function () {});
   shopRef = fs.collection('shops').doc(SHOP);
 
@@ -127,7 +128,16 @@
     user = u;
     if (!u) { showLogin(); return; }
     gate('Dukaan khul rahi hai…');
+    var timedOut = false;
+    var tmr = setTimeout(function () {
+      timedOut = true;
+      gate('Database se jud nahi paaye.', '<button class="g" id="gre">Dobara koshish karein</button><button id="glo">Logout</button>',
+        '20 second me database ne jawab nahi diya.\n1) Net check karein.\n2) Firebase me Firestore database "(default)" naam se, "Standard" edition me bana ho.\nLogin: ' + (u.email || ''));
+      $('gre').onclick = function () { location.reload(); };
+      $('glo').onclick = function () { auth.signOut(); };
+    }, 20000);
     shopRef.get().then(function (d) {
+      if (timedOut) return; clearTimeout(tmr);
       if (!d.exists) {
         if (low(u.email) === low(C.ownerEmail)) {
           gate('Namaste! Pehli baar setup — apni dukaan ka naam likhein.',
@@ -151,6 +161,7 @@
       gate(null);
       readyRes();
     }).catch(function (e) {
+      if (timedOut) return; clearTimeout(tmr);
       if (e && e.code === 'permission-denied') {
         gate('Aapko is dukaan me jagah nahi mili.', '<button id="glo">Doosre account se login karein</button>',
           'Aap login hain: ' + (u.email || '') + '\nDukaan ke malik se kahein ki Settings → Staff me aapka yeh Gmail jod dein. Phir app dobara kholein.');
