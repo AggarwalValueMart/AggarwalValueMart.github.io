@@ -170,6 +170,10 @@
     }).catch(function (e) {
       if (timedOut) return; clearTimeout(tmr);
       if (e && e.code === 'permission-denied') {
+        u.getIdTokenResult().then(function (r) {
+          var c = r.claims || {}, idt = (c.firebase && c.firebase.identities) || {};
+          $('gerr').textContent += '\n\n[Jaanch] token email: ' + (c.email || 'nahi') + ' · verified: ' + String(c.email_verified) + ' · login: ' + ((c.firebase && c.firebase.sign_in_provider) || '?') + ' · google: ' + (idt['google.com'] ? 'haan' : 'nahi') + ' · uid: ' + u.uid;
+        }).catch(function () {});
         gate('Aapko is dukaan me jagah nahi mili.', '<button id="glo">Doosre account se login karein</button>',
           'Aap login hain: ' + (uEmail || '(email nahi mila)') + (low(uEmail) === low(C.ownerEmail) ? '\nAap malik hain: Firebase → Firestore → Security (Rules) me rules paste karke Publish karein, phir app dobara kholein.' : '\nDukaan ke malik se kahein ki Settings → Staff me aapka yeh Gmail jod dein. Phir app dobara kholein.'));
         $('glo').onclick = function () { auth.signOut(); };
