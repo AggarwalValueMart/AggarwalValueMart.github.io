@@ -57,6 +57,7 @@
     '<div class="msg" id="simsg"></div>' +
     '<button id="ssave" class="p" style="width:100%;margin-top:8px">✅ Settings save karein</button>' +
     '</div>' +
+    '<button id="sdl" style="width:100%;margin-top:8px">📲 App phone me download karein</button>' +
     '<div class="msg" id="smsg"></div>' +
     '<button id="sout" style="width:100%;margin-top:8px;color:var(--due)">Logout</button>' +
     '<button id="sx" style="width:100%;margin-top:8px">Band karein</button>' +
@@ -85,6 +86,42 @@
     if (c === 'auth/unauthorized-domain') return 'Yeh website Firebase me "Authorized domains" me nahi hai (SETUP.md ka Step 3 dekhein).';
     return 'Kuch gadbad hui (' + (c || 'error') + ': ' + ((e && e.message) || '').slice(0, 160) + '). Dobara koshish karein.';
   }
+
+  /* ---------- "Download app" button (like the Diwali app) ---------- */
+  var a2hs = null;
+  var standalone = function () { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; };
+  document.head.insertAdjacentHTML('beforeend', '<style>' +
+    '#dlbar{display:none;align-items:center;gap:10px;background:var(--card);border:1.5px solid var(--gold);border-radius:16px;padding:10px 12px;margin-bottom:12px;box-shadow:var(--shd)}' +
+    '#dlbar.on{display:flex}#dlbar img{width:44px;height:44px;border-radius:12px;flex:none}' +
+    '#dlbar .tx{flex:1 1 auto;min-width:0;font-weight:800;line-height:1.25;font-size:16px}#dlbar .tx small{display:block;font-weight:600;color:var(--mut);font-size:13px}' +
+    '#dlbar button{flex:none;min-height:46px;background:var(--ac);color:#fff;border:0;border-radius:12px;padding:6px 14px}' +
+    '#dlbar .x{background:transparent;color:var(--mut);min-width:36px;padding:0 6px}' +
+    '#dlhelp{display:none;background:var(--ptb);border-radius:14px;padding:10px 12px;margin:-4px 0 12px;font-weight:600;font-size:15px;white-space:pre-line}' +
+    '</style>');
+  var qbar = document.querySelector('.qbar');
+  if (qbar) qbar.insertAdjacentHTML('beforebegin',
+    '<div id="dlbar"><img src="icons/icon-192.png" alt=""><div class="tx">Bill Register app<small>Phone me alag app</small></div>' +
+    '<button id="dlgo">📲 Download</button><button class="x" id="dlx" aria-label="Band karein">✕</button></div><div id="dlhelp"></div>');
+  function showDl(on) { var b = $('dlbar'); if (b) b.classList.toggle('on', !!on && !standalone()); }
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); a2hs = e; try { if (sessionStorage.getItem('dlx')) return; } catch (_) {} showDl(true); });
+  window.addEventListener('appinstalled', function () { a2hs = null; showDl(false); var h = $('dlhelp'); if (h) { h.style.display = 'block'; h.textContent = '✔ App download ho gaya! Home screen par maroon ₹ wala "Bill Register" icon dekhein.'; } });
+  function doInstall() {
+    var h = $('dlhelp');
+    if (a2hs) {
+      a2hs.prompt();
+      a2hs.userChoice.then(function (c) { if (c && c.outcome === 'accepted') showDl(false); a2hs = null; }).catch(function () {});
+      return;
+    }
+    if (!h) return;
+    h.style.display = 'block';
+    h.textContent = standalone()
+      ? '✔ Aap pehle se app me hain.'
+      : (/iphone|ipad/i.test(navigator.userAgent)
+        ? 'iPhone: neeche Share ⬆️ dabayein → "Add to Home Screen".'
+        : 'App pehle se phone me download ho chuka hai — phone ki app list me "Bill Register" (maroon ₹ icon) dhoondhein.\nNa mile to Chrome ⋮ menu → "Install app" / "Add to Home screen".');
+  }
+  if ($('dlgo')) $('dlgo').onclick = doInstall;
+  if ($('dlx')) $('dlx').onclick = function () { showDl(false); try { sessionStorage.setItem('dlx', '1'); } catch (_) {} };
 
   /* ---------- check config ---------- */
   var F = C.firebase || {};
@@ -325,6 +362,7 @@
   function setMsg(t, bad) { var m = $('smsg'); m.textContent = t; m.className = 'msg ' + (bad ? 'bad' : 'good'); }
   $('setb').onclick = function () { if (!shopData) return; setMsg(''); fillSettings(); sheetOn(true); };
   $('sx').onclick = function () { sheetOn(false); };
+  $('sdl').onclick = function () { sheetOn(false); doInstall(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   $('sout').onclick = function () { auth.signOut().then(function () { location.reload(); }); };
   $('sadd').onclick = function () {
     var raw = $('semail').value.trim(), isMail = raw.indexOf('@') > -1, v = isMail ? low(raw) : raw.replace(/\s+/g, '');
