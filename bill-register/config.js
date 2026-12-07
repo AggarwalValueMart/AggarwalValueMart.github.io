@@ -4,6 +4,8 @@
 window.APP_CONFIG = {
   // Dukaan ke malik ka Gmail — sirf yahi pehli baar dukaan bana sakta hai
   ownerEmail: "avm_user@aggarwalvaluemart.com",
+  // Malik ka login code (Firebase → Authentication → Users → User UID)
+  ownerUid: "qyv9xzPcY2e6JAUbMLO0gtzW0Hd2",
 
   firebase: {
     apiKey: "AIzaSyA-FpPFrrVEZD7UUgGARRSjm_TAKGSLejM",
