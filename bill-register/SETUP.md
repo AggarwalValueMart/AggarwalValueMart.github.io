@@ -30,13 +30,13 @@ Website GitHub par muft chalti hai. Bill aur grahak ka data Firebase ke **muft (
 1. **Build → Firestore Database → Create database** → location **asia-south1 (Mumbai)** → **Production mode** → Create.
 2. Upar **Rules** tab kholein. Jo likha hai, sab mita dein.
 3. GitHub par `bill-register/firestore.rules` kholein, poora text copy karke yahan paste karein.
-4. Usme `your-gmail@gmail.com` ki jagah **malik ka Gmail chhote akshar mein** likhein → **Publish**.
+4. Usme malik ka login code (Authentication → Users → User UID) pehle se bhara hai → **Publish**.
 
 ## Step 5 — App kholein
 
 1. **https://aggarwalvaluemart.github.io/bill-register/** kholein → **Google se login karein** (malik ka Gmail).
 2. Dukaan ka naam likh kar **Dukaan banayein**.
-3. **⚙️ Settings → Staff** mein staff ke Gmail jodein.
+3. **Staff jodna:** staff app kholkar login kare; use jo **Login code** dikhe, woh malik **⚙️ Settings → Staff** mein paste kare.
 4. **Purana data:** claude.ai wale app mein Report → **💾 Poora data backup** → file download. Naye app mein ⚙️ Settings → **📥 Purana data import** → wahi file chunein.
 5. **Phone par icon:** Chrome ⋮ → **Install app / Add to Home screen**. Yeh har staff phone par bhi karein.
 

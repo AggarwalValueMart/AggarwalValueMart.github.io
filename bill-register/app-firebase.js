@@ -44,9 +44,10 @@
     '<div class="dl" id="setme"></div>' +
     '<div id="setown">' +
     '<label for="sname">Dukaan ka naam</label><input id="sname" autocomplete="off">' +
-    '<div class="sec">👥 Staff (inke Gmail se login hoga)</div>' +
+    '<div class="sec">👥 Staff</div>' +
+    '<div class="mut" style="font-size:14px;margin:0 2px 6px">Staff app kholkar login kare. Use jo <b>Login code</b> dikhe, woh yahan daalein (ya unka Gmail).</div>' +
     '<div class="lst" id="sstaff"></div>' +
-    '<div class="row" style="margin-top:8px"><input id="semail" type="email" placeholder="staff@gmail.com" autocomplete="off"><button id="sadd" class="p" style="flex:0 0 auto">+ Jodein</button></div>' +
+    '<div class="row" style="margin-top:8px"><input id="semail" placeholder="Login code ya Gmail" autocomplete="off"><button id="sadd" class="p" style="flex:0 0 auto">+ Jodein</button></div>' +
     '<div class="sec">🤖 Bill ki photo se AI (Gemini)</div>' +
     '<label for="skey">Gemini API key</label><input id="skey" type="password" autocomplete="off" placeholder="AIza…">' +
     '<label for="smodel">Model ka naam</label><input id="smodel" autocomplete="off">' +
@@ -130,6 +131,19 @@
     var p = (u.providerData || []).filter(function (x) { return x && x.email; })[0];
     return p ? p.email : '';
   }
+  function codeHtml(u) {
+    return '<div class="dl" style="text-align:left;margin-top:14px"><div style="font-weight:800">Aapka login code</div>' +
+      '<div id="gcode" style="font-family:monospace;font-size:15px;word-break:break-all;margin:6px 0"></div>' +
+      '<button id="gcopy" style="width:100%;min-height:46px;margin-top:4px">📋 Code copy karein</button></div>';
+  }
+  function fillCode(u) {
+    if (!$('gcode')) return; $('gcode').textContent = u.uid;
+    $('gcopy').onclick = function () {
+      (navigator.clipboard ? navigator.clipboard.writeText(u.uid) : Promise.reject()).then(function () { $('gcopy').textContent = '✔ Copy ho gaya'; })
+        .catch(function () { var r = document.createRange(); r.selectNodeContents($('gcode')); var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); $('gcopy').textContent = 'Code ko dabakar copy karein'; });
+    };
+  }
+  function isOwnerLogin(u, em) { return (!!C.ownerUid && u.uid === C.ownerUid) || (!!em && low(em) === low(C.ownerEmail)); }
   auth.onAuthStateChanged(function (u) {
     user = u;
     if (!u) { showLogin(); return; }
@@ -146,19 +160,20 @@
     shopRef.get().then(function (d) {
       if (timedOut) return; clearTimeout(tmr);
       if (!d.exists) {
-        if (low(uEmail) === low(C.ownerEmail)) {
+        if (isOwnerLogin(u, uEmail)) {
           gate('Namaste! Pehli baar setup — apni dukaan ka naam likhein.',
             '<input id="gshop" placeholder="Jaise: Sharma Kirana Store" autocomplete="off"><button class="g" id="gcreate">✅ Dukaan banayein</button><button id="glo">Logout</button>');
           $('gcreate').onclick = function () {
             var n = $('gshop').value.trim() || 'Meri Dukaan';
-            shopRef.set({ name: n, owner: u.uid, ownerEmail: low(uEmail), emails: [], ai_key: '', ai_model: C.geminiModel || 'gemini-3.5-flash', created: Date.now() })
+            shopRef.set({ name: n, owner: u.uid, ownerEmail: low(uEmail), emails: [], members: [], ai_key: '', ai_model: C.geminiModel || 'gemini-3.5-flash', created: Date.now() })
               .then(function () { location.reload(); })
-              .catch(function (e) { $('gerr').textContent = errText(e) + '\nFirestore rules me apna email sahi daala hai? (SETUP.md ka Step 4)'; });
+              .catch(function (e) { $('gerr').textContent = errText(e) + '\nFirestore rules me malik ka login code sahi daala hai? (SETUP.md ka Step 4)'; });
           };
           $('glo').onclick = function () { auth.signOut(); };
         } else {
-          gate('Dukaan abhi bani nahi hai.', '<button id="glo">Logout</button>',
-            'Malik (' + (C.ownerEmail || 'owner') + ') pehle login karke dukaan banayein.\nAap login hain: ' + (uEmail || '(email nahi mila)'));
+          gate('Dukaan abhi bani nahi hai.', codeHtml(u) + '<button id="glo">Logout</button>',
+            'Malik pehle login karke dukaan banayein. Agar aap hi malik hain, to upar ka login code setup karne wale ko bhejein.' + (uEmail ? '\nLogin: ' + uEmail : ''));
+          fillCode(u);
           $('glo').onclick = function () { auth.signOut(); };
         }
         return;
@@ -174,8 +189,9 @@
           var c = r.claims || {}, idt = (c.firebase && c.firebase.identities) || {};
           $('gerr').textContent += '\n\n[Jaanch] token email: ' + (c.email || 'nahi') + ' · verified: ' + String(c.email_verified) + ' · login: ' + ((c.firebase && c.firebase.sign_in_provider) || '?') + ' · google: ' + (idt['google.com'] ? 'haan' : 'nahi') + ' · uid: ' + u.uid;
         }).catch(function () {});
-        gate('Aapko is dukaan me jagah nahi mili.', '<button id="glo">Doosre account se login karein</button>',
-          'Aap login hain: ' + (uEmail || '(email nahi mila)') + (low(uEmail) === low(C.ownerEmail) ? '\nAap malik hain: Firebase → Firestore → Security (Rules) me rules paste karke Publish karein, phir app dobara kholein.' : '\nDukaan ke malik se kahein ki Settings → Staff me aapka yeh Gmail jod dein. Phir app dobara kholein.'));
+        gate('Aapko is dukaan me jagah nahi mili.', codeHtml(u) + '<button id="glo">Doosre account se login karein</button>',
+          'Upar ka login code dukaan ke malik ko bhejein. Woh ⚙️ Settings → Staff me ise jod dein, phir app dobara kholein.' + (uEmail ? '\nLogin: ' + uEmail : ''));
+        fillCode(u);
         $('glo').onclick = function () { auth.signOut(); };
       } else {
         gate('Dukaan nahi khul paayi.', '<button class="g" id="gre">Dobara koshish karein</button>', errText(e));
@@ -288,20 +304,21 @@
   function fillSettings() {
     var me = $('setme'); me.textContent = '';
     var a = document.createElement('div'); a.style.fontWeight = '800'; a.textContent = (shopData && shopData.name) || 'Meri Dukaan'; me.appendChild(a);
-    var b = document.createElement('div'); b.textContent = 'Login: ' + mailOf(user) + (isOwner() ? ' (Malik)' : ' (Staff)'); me.appendChild(b);
+    var b = document.createElement('div'); b.textContent = 'Login: ' + (mailOf(user) || ('code ' + user.uid)) + (isOwner() ? ' (Malik)' : ' (Staff)'); me.appendChild(b);
     $('setown').style.display = isOwner() ? '' : 'none';
     if (!isOwner()) return;
     if (document.activeElement !== $('sname')) $('sname').value = shopData.name || '';
     if (document.activeElement !== $('skey')) $('skey').value = shopData.ai_key || '';
     if (document.activeElement !== $('smodel')) $('smodel').value = shopData.ai_model || C.geminiModel || 'gemini-3.5-flash';
     var L = $('sstaff'); L.textContent = '';
-    var em = shopData.emails || [];
+    var em = (shopData.emails || []).map(function (x) { return { v: x, f: 'emails', t: x }; })
+      .concat((shopData.members || []).map(function (x) { return { v: x, f: 'members', t: 'Code: ' + x.slice(0, 6) + '…' + x.slice(-4) }; }));
     if (!em.length) { var e = document.createElement('div'); e.className = 'stf'; e.style.color = 'var(--mut)'; e.textContent = 'Abhi koi staff nahi jodaa.'; L.appendChild(e); }
     em.forEach(function (x) {
       var r = document.createElement('div'); r.className = 'stf';
-      var s = document.createElement('span'); s.textContent = x;
+      var s = document.createElement('span'); s.textContent = x.t;
       var d = document.createElement('button'); d.textContent = 'Hatayein';
-      d.onclick = function () { shopRef.update({ emails: firebase.firestore.FieldValue.arrayRemove(x) }).catch(function () { setMsg('Hata nahi paaye.', 1); }); };
+      d.onclick = function () { var u = {}; u[x.f] = firebase.firestore.FieldValue.arrayRemove(x.v); shopRef.update(u).catch(function () { setMsg('Hata nahi paaye.', 1); }); };
       r.appendChild(s); r.appendChild(d); L.appendChild(r);
     });
   }
@@ -310,10 +327,12 @@
   $('sx').onclick = function () { sheetOn(false); };
   $('sout').onclick = function () { auth.signOut().then(function () { location.reload(); }); };
   $('sadd').onclick = function () {
-    var v = low($('semail').value);
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { setMsg('Sahi Gmail likhein, jaise naam@gmail.com', 1); return; }
-    shopRef.update({ emails: firebase.firestore.FieldValue.arrayUnion(v) })
-      .then(function () { $('semail').value = ''; setMsg('✔ ' + v + ' jud gaya. Ab woh is Gmail se login kar sakte hain.'); })
+    var raw = $('semail').value.trim(), isMail = raw.indexOf('@') > -1, v = isMail ? low(raw) : raw.replace(/\s+/g, '');
+    if (isMail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) { setMsg('Sahi Gmail likhein, jaise naam@gmail.com', 1); return; }
+    if (!isMail && !/^[A-Za-z0-9]{20,40}$/.test(v)) { setMsg('Login code poora paste karein (staff ki app screen par dikhta hai).', 1); return; }
+    var up = {}; up[isMail ? 'emails' : 'members'] = firebase.firestore.FieldValue.arrayUnion(v);
+    shopRef.update(up)
+      .then(function () { $('semail').value = ''; setMsg('✔ Jud gaya. Ab woh app dobara kholkar istemal kar sakte hain.'); })
       .catch(function () { setMsg('Jod nahi paaye, phir koshish karein.', 1); });
   };
   $('ssave').onclick = function () {

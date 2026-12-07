@@ -4,16 +4,20 @@ service cloud.firestore {
 
     function shopPath() { return /databases/$(database)/documents/shops/main; }
     function shop() { return get(shopPath()).data; }
-    function signedIn() { return request.auth != null && request.auth.token.email_verified == true; }
+    function signedIn() { return request.auth != null; }
+    function myEmail() { return request.auth.token.get('email', '').lower(); }
     function isOwner() { return signedIn() && shop().owner == request.auth.uid; }
     function isMember() {
-      return signedIn() && (shop().owner == request.auth.uid || request.auth.token.email.lower() in shop().emails);
+      return signedIn() && (
+        shop().owner == request.auth.uid
+        || request.auth.uid in shop().get('members', [])
+        || (myEmail() != '' && myEmail() in shop().get('emails', [])));
     }
 
     match /shops/main {
       allow get: if signedIn() && (!exists(shopPath()) || isMember());
       allow create: if signedIn()
-        && request.auth.token.email.lower() == 'avm_user@aggarwalvaluemart.com'
+        && request.auth.uid == 'qyv9xzPcY2e6JAUbMLO0gtzW0Hd2'
         && request.resource.data.owner == request.auth.uid;
       allow update: if isOwner() && request.resource.data.owner == resource.data.owner;
       allow delete: if false;
