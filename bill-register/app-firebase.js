@@ -124,34 +124,41 @@
   }
   auth.getRedirectResult().catch(function (e) { showLogin(errText(e)); });
 
+  function mailOf(u) {
+    if (!u) return '';
+    if (u.email) return u.email;
+    var p = (u.providerData || []).filter(function (x) { return x && x.email; })[0];
+    return p ? p.email : '';
+  }
   auth.onAuthStateChanged(function (u) {
     user = u;
     if (!u) { showLogin(); return; }
+    var uEmail = mailOf(u);
     gate('Dukaan khul rahi hai…');
     var timedOut = false;
     var tmr = setTimeout(function () {
       timedOut = true;
       gate('Database se jud nahi paaye.', '<button class="g" id="gre">Dobara koshish karein</button><button id="glo">Logout</button>',
-        '20 second me database ne jawab nahi diya.\n1) Net check karein.\n2) Firebase me Firestore database "(default)" naam se, "Standard" edition me bana ho.\nLogin: ' + (u.email || ''));
+        '20 second me database ne jawab nahi diya.\n1) Net check karein.\n2) Firebase me Firestore database "(default)" naam se, "Standard" edition me bana ho.\nLogin: ' + (uEmail || ''));
       $('gre').onclick = function () { location.reload(); };
       $('glo').onclick = function () { auth.signOut(); };
     }, 20000);
     shopRef.get().then(function (d) {
       if (timedOut) return; clearTimeout(tmr);
       if (!d.exists) {
-        if (low(u.email) === low(C.ownerEmail)) {
+        if (low(uEmail) === low(C.ownerEmail)) {
           gate('Namaste! Pehli baar setup — apni dukaan ka naam likhein.',
             '<input id="gshop" placeholder="Jaise: Sharma Kirana Store" autocomplete="off"><button class="g" id="gcreate">✅ Dukaan banayein</button><button id="glo">Logout</button>');
           $('gcreate').onclick = function () {
             var n = $('gshop').value.trim() || 'Meri Dukaan';
-            shopRef.set({ name: n, owner: u.uid, ownerEmail: low(u.email), emails: [], ai_key: '', ai_model: C.geminiModel || 'gemini-3.5-flash', created: Date.now() })
+            shopRef.set({ name: n, owner: u.uid, ownerEmail: low(uEmail), emails: [], ai_key: '', ai_model: C.geminiModel || 'gemini-3.5-flash', created: Date.now() })
               .then(function () { location.reload(); })
               .catch(function (e) { $('gerr').textContent = errText(e) + '\nFirestore rules me apna email sahi daala hai? (SETUP.md ka Step 4)'; });
           };
           $('glo').onclick = function () { auth.signOut(); };
         } else {
           gate('Dukaan abhi bani nahi hai.', '<button id="glo">Logout</button>',
-            'Malik (' + (C.ownerEmail || 'owner') + ') pehle login karke dukaan banayein.\nAap login hain: ' + (u.email || ''));
+            'Malik (' + (C.ownerEmail || 'owner') + ') pehle login karke dukaan banayein.\nAap login hain: ' + (uEmail || '(email nahi mila)'));
           $('glo').onclick = function () { auth.signOut(); };
         }
         return;
@@ -164,7 +171,7 @@
       if (timedOut) return; clearTimeout(tmr);
       if (e && e.code === 'permission-denied') {
         gate('Aapko is dukaan me jagah nahi mili.', '<button id="glo">Doosre account se login karein</button>',
-          'Aap login hain: ' + (u.email || '') + '\nDukaan ke malik se kahein ki Settings → Staff me aapka yeh Gmail jod dein. Phir app dobara kholein.');
+          'Aap login hain: ' + (uEmail || '(email nahi mila)') + (low(uEmail) === low(C.ownerEmail) ? '\nAap malik hain: Firebase → Firestore → Security (Rules) me rules paste karke Publish karein, phir app dobara kholein.' : '\nDukaan ke malik se kahein ki Settings → Staff me aapka yeh Gmail jod dein. Phir app dobara kholein.'));
         $('glo').onclick = function () { auth.signOut(); };
       } else {
         gate('Dukaan nahi khul paayi.', '<button class="g" id="gre">Dobara koshish karein</button>', errText(e));
@@ -277,7 +284,7 @@
   function fillSettings() {
     var me = $('setme'); me.textContent = '';
     var a = document.createElement('div'); a.style.fontWeight = '800'; a.textContent = (shopData && shopData.name) || 'Meri Dukaan'; me.appendChild(a);
-    var b = document.createElement('div'); b.textContent = 'Login: ' + (user && user.email || '') + (isOwner() ? ' (Malik)' : ' (Staff)'); me.appendChild(b);
+    var b = document.createElement('div'); b.textContent = 'Login: ' + mailOf(user) + (isOwner() ? ' (Malik)' : ' (Staff)'); me.appendChild(b);
     $('setown').style.display = isOwner() ? '' : 'none';
     if (!isOwner()) return;
     if (document.activeElement !== $('sname')) $('sname').value = shopData.name || '';
